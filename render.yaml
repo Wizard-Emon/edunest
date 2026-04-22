@@ -2,23 +2,11 @@ services:
   # ── Web Service (Laravel App) ─────────────────────────────────────
   - type: web
     name: edunest
-    runtime: php
+    runtime: docker
     plan: free
     branch: main
     repo: https://github.com/Wizard-Emon/edunest
-
-    buildCommand: |
-      composer install --no-dev --optimize-autoloader
-      npm install
-      npm run build
-      php artisan config:cache
-      php artisan route:cache
-      php artisan view:cache
-
-    startCommand: |
-      php artisan migrate --force
-      php artisan storage:link
-      php artisan serve --host=0.0.0.0 --port=$PORT
+    dockerfilePath: ./Dockerfile
 
     envVars:
       - key: APP_NAME
@@ -27,17 +15,17 @@ services:
         value: production
       - key: APP_DEBUG
         value: false
+      - key: APP_KEY
+        generateValue: true
       - key: APP_URL
         fromService:
           type: web
           name: edunest
           property: host
-      - key: APP_KEY
-        generateValue: true
 
-      # Database — linked from the Render MySQL service below
+      # PostgreSQL Database (Render free tier)
       - key: DB_CONNECTION
-        value: mysql
+        value: pgsql
       - key: DB_HOST
         fromDatabase:
           name: edunest-db
@@ -67,60 +55,15 @@ services:
       - key: CACHE_STORE
         value: database
 
-      # Mail (log for now — no real emails sent)
+      # Mail
       - key: MAIL_MAILER
         value: log
 
-      # Broadcasting (disabled for free tier — no WebSocket support)
+      # Broadcasting
       - key: BROADCAST_CONNECTION
         value: log
 
-  # ── Background Worker (Queue) ────────────────────────────────────
-  - type: worker
-    name: edunest-queue
-    runtime: php
-    plan: free
-    branch: main
-    repo: https://github.com/Wizard-Emon/edunest
-
-    buildCommand: composer install --no-dev --optimize-autoloader
-
-    startCommand: php artisan queue:listen --tries=3 --timeout=60
-
-    envVars:
-      - key: APP_ENV
-        value: production
-      - key: APP_KEY
-        fromService:
-          type: web
-          name: edunest
-          envVarKey: APP_KEY
-      - key: DB_CONNECTION
-        value: mysql
-      - key: DB_HOST
-        fromDatabase:
-          name: edunest-db
-          property: host
-      - key: DB_PORT
-        fromDatabase:
-          name: edunest-db
-          property: port
-      - key: DB_DATABASE
-        fromDatabase:
-          name: edunest-db
-          property: database
-      - key: DB_USERNAME
-        fromDatabase:
-          name: edunest-db
-          property: user
-      - key: DB_PASSWORD
-        fromDatabase:
-          name: edunest-db
-          property: password
-      - key: QUEUE_CONNECTION
-        value: database
-
-# ── MySQL Database ─────────────────────────────────────────────────
+# ── PostgreSQL Database (only free DB on Render) ───────────────────
 databases:
   - name: edunest-db
     plan: free
